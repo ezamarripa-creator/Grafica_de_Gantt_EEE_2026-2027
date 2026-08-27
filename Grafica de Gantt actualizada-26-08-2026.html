@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gráfica de Gantt · Proyecto Estatal Durango</title>
+  <!-- Fuente institucional y librería para fechas -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <!-- Day.js para manejo de fechas (liviano) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dayjs/1.11.10/dayjs.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #f4f7fc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 2rem 1.5rem;
+    }
+
+    .gantt-card {
+      max-width: 1400px;
+      width: 100%;
+      background: #ffffff;
+      border-radius: 32px;
+      box-shadow: 0 25px 50px -12px rgba(0, 20, 40, 0.25);
+      padding: 2rem 2rem 2.5rem 2rem;
+      transition: all 0.2s ease;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      backdrop-filter: blur(2px);
+    }
+
+    /* Encabezado institucional */
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      margin-bottom: 2.2rem;
+      border-bottom: 2px solid #e9edf4;
+      padding-bottom: 1.2rem;
+    }
+
+    .header-left h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #0b2a4a;
+      margin-bottom: 0.2rem;
+    }
+
+    .header-left .subhead {
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: #4a5b6e;
+      background: #eef3fa;
+      display: inline-block;
+      padding: 0.2rem 1rem;
+      border-radius: 40px;
+      letter-spacing: 0.3px;
+    }
+
+    .header-right {
+      text-align: right;
+      color: #1f3b5a;
+      font-weight: 500;
+      background: #f0f5fe;
+      padding: 0.5rem 1.4rem;
+      border-radius: 60px;
+      font-size: 0.9rem;
+      border: 1px solid #d6e2f0;
+    }
+
+    .header-right span {
+      font-weight: 600;
+      color: #003b7a;
+    }
+
+    /* Tabla Gantt */
+    .gantt-scroll {
+      overflow-x: auto;
+      padding-bottom: 0.5rem;
+      border-radius: 18px;
+    }
+
+    .gantt-table {
+      width: 100%;
+      min-width: 980px;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .gantt-table th {
+      text-align: left;
+      font-weight: 600;
+      color: #1d3d5c;
+      background: #f2f6fd;
+      padding: 0.9rem 0.5rem 0.9rem 0.8rem;
+      border-bottom: 2px solid #cddae9;
+      font-size: 0.8rem;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+
+    .gantt-table th:first-child {
+      border-radius: 16px 0 0 0;
+    }
+    .gantt-table th:last-child {
+      border-radius: 0 16px 0 0;
+    }
+
+    .gantt-table td {
+      padding: 0.55rem 0.5rem 0.55rem 0.8rem;
+      border-bottom: 1px solid #e9eef5;
+      vertical-align: middle;
+      background-color: #ffffff;
+    }
+
+    .gantt-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .gantt-table tr:hover td {
+      background-color: #f9fcff;
+    }
+
+    /* Columna actividad */
+    .col-actividad {
+      font-weight: 600;
+      color: #0a2942;
+      font-size: 0.82rem;
+      line-height: 1.3;
+      min-width: 200px;
+    }
+
+    .col-desc {
+      color: #2e4b6a;
+      font-size: 0.75rem;
+      line-height: 1.3;
+      min-width: 170px;
+      padding-right: 0.8rem;
+    }
+
+    .col-fecha {
+      font-feature-settings: "tnum";
+      font-weight: 500;
+      color: #1f3e5e;
+      font-size: 0.75rem;
+      white-space: nowrap;
+    }
+
+    .col-duracion {
+      font-weight: 600;
+      color: #005a9c;
+      background: #e7f0fa;
+      border-radius: 40px;
+      padding: 0.2rem 0.9rem;
+      display: inline-block;
+      font-size: 0.75rem;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+
+    /* Celda de barra Gantt */
+    .gantt-bar-wrapper {
+      position: relative;
+      width: 100%;
+      min-width: 320px;
+      height: 32px;
+      background: #f0f4fb;
+      border-radius: 40px;
+      overflow: visible;
+      box-shadow: inset 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .gantt-bar {
+      position: absolute;
+      top: 4px;
+      height: 24px;
+      border-radius: 40px;
+      background: #1f6eb0;
+      background: linear-gradient(90deg, #1f6eb0 0%, #3b8fd9 100%);
+      box-shadow: 0 2px 6px rgba(23, 78, 138, 0.25);
+      transition: width 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 600;
+      font-size: 0.6rem;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      padding: 0 6px;
+      min-width: 20px;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+
+    /* Tono sutil por fase (diferenciador visual) */
+    .gantt-bar.phase-1 { background: linear-gradient(90deg, #1a5f9e, #3a8ed4); }
+    .gantt-bar.phase-2 { background: linear-gradient(90deg, #1d7a5e, #32a57a); }
+    .gantt-bar.phase-3 { background: linear-gradient(90deg, #b15d2b, #d97d44); }
+    .gantt-bar.phase-4 { background: linear-gradient(90deg, #7b4c9e, #a870cc); }
+    .gantt-bar.phase-5 { background: linear-gradient(90deg, #ac5f7a, #cc7f9a); }
+
+    /* Tooltip sutil en barra */
+    .gantt-bar:hover {
+      filter: brightness(1.08);
+      transform: scaleY(1.04);
+      transition: all 0.1s ease;
+      cursor: default;
+    }
+
+    /* Fila de hitos destacada */
+    .hito-row td {
+      background: #f7faff;
+      border-bottom: 1px solid #dce5f0;
+    }
+
+    .hito-row .gantt-bar {
+      background: #b3493a !important;
+      background: linear-gradient(90deg, #b3493a, #cf6b5a) !important;
+      font-weight: 600;
+    }
+
+    /* pie de tabla */
+    .footer-note {
+      margin-top: 1.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      color: #3e5e7e;
+      border-top: 1px solid #e3eaf3;
+      padding-top: 1.3rem;
+    }
+
+    .footer-note .badge {
+      background: #eaf1fb;
+      padding: 0.2rem 1.2rem;
+      border-radius: 40px;
+      font-weight: 500;
+      color: #00407a;
+    }
+
+    .footer-note i {
+      font-style: normal;
+      background: #dce6f2;
+      padding: 0.1rem 0.8rem;
+      border-radius: 30px;
+    }
+
+    /* Responsive */
+    @media (max-width: 700px) {
+      .gantt-card { padding: 1.5rem 1rem; }
+      .header-left h1 { font-size: 1.4rem; }
+      .header-right { font-size: 0.7rem; padding: 0.3rem 1rem; }
+      .col-actividad { min-width: 140px; }
+    }
+  </style>
+</head>
+<body>
+<div class="gantt-card">
+
+  <!-- encabezado institucional -->
+  <div class="header">
+    <div class="header-left">
+      <h1>📋 Gantt · Proyecto Estatal</h1>
+      <div class="subhead">Durango · Consolidación académica 2026–2027</div>
+    </div>
+    <div class="header-right">
+      <span>📅</span> Ventana oficial · 11 sep 2026 – 30 jun 2027
+    </div>
+  </div>
+
+  <!-- Tabla Gantt -->
+  <div class="gantt-scroll">
+    <table class="gantt-table">
+      <thead>
+        <tr>
+          <th style="width:5%;">#</th>
+          <th style="width:18%;">Actividad</th>
+          <th style="width:16%;">Descripción</th>
+          <th style="width:10%;">Inicio</th>
+          <th style="width:10%;">Fin</th>
+          <th style="width:8%;">Duración</th>
+          <th style="width:33%;">Cronograma</th>
+        </tr>
+      </thead>
+      <tbody id="gantt-body">
+        <!-- Los datos se inyectan desde JavaScript para mantener sincronía -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- pie con leyenda y notas -->
+  <div class="footer-note">
+    <div>
+      <span class="badge">⏱️ Duración en días hábiles</span>
+      <span style="margin-left: 1.2rem; background: #ecf2fa; padding: 0.1rem 1rem; border-radius: 30px;">* 108 días hábiles estimados</span>
+    </div>
+    <div>
+      <i>📌 Fases diferenciadas por color · Comité CAER · mejora continua</i>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ========== DATOS ==========
+    // (extraídos del archivo, con fechas en formato ISO)
+    const actividades = [
+      {
+        id: 1,
+        actividad: "Fase de Diseño Conceptual Inicial",
+        descripcion: "Presentación, consolidación e inicio para el diseño técnico y validación colegiada de la tabla de descriptores y competencias clave.",
+        inicio: "2026-09-11",
+        fin: "2026-09-11",
+        duracion: 1,
+        fase: 1
+      },
+      {
+        id: 2,
+        actividad: "Validación de la Estructura de Medición",
+        descripcion: "Diseño y validación metodológica fina de la tabla de especificaciones e indicadores por área curricular.",
+        inicio: "2026-09-14",
+        fin: "2026-09-30",
+        duracion: 13,
+        fase: 1
+      },
+      {
+        id: 3,
+        actividad: "Estrategias de Despliegue de Subsistemas",
+        descripcion: "Diseño de adaptaciones y adecuaciones operativas específicas por cada subsistema escolar estatal para aplicación.",
+        inicio: "2026-09-28",
+        fin: "2026-10-16",
+        duracion: 15,
+        fase: 2
+      },
+      {
+        id: 4,
+        actividad: "Arbitraje Técnico de Reactivos (Comité CAER)",
+        descripcion: "Validación analítica de la pertinencia y calibración técnica del banco de ítems por comités de expertos.",
+        inicio: "2026-10-16",
+        fin: "2026-10-30",
+        duracion: 11,
+        fase: 2
+      },
+      {
+        id: 5,
+        actividad: "Ensamblaje de instrumentos para aplicación",
+        descripcion: "Fase construcción y armado de instrumentos para la aplicación estandarizada y calibración analítica de los exámenes.",
+        inicio: "2026-11-03",
+        fin: "2026-11-13",
+        duracion: 9,
+        fase: 3
+      },
+      {
+        id: 6,
+        actividad: "JORNADA GENERAL DE APLICACIÓN OFICIAL ESTATAL",
+        descripcion: "Ventana unificada e institucional para la aplicación de la prueba en todos los planteles integrados de Durango.",
+        inicio: "2026-11-25",
+        fin: "2026-11-27",
+        duracion: 3,
+        fase: 3,
+        hito: true
+      },
+      {
+        id: 7,
+        actividad: "Análisis Masivo de Datos Colectados",
+        descripcion: "Cálculo de bases de datos crudas, sábanas analíticas y empaquetamiento psicométrico formal.",
+        inicio: "2027-01-11",
+        fin: "2027-01-22",
+        duracion: 10,
+        fase: 4
+      },
+      {
+        id: 8,
+        actividad: "Emisión de Reportes por Subsistema",
+        descripcion: "Rendición de informes ejecutivos específicos a los mandos medios y directores generales estatales.",
+        inicio: "2027-01-25",
+        fin: "2027-01-29",
+        duracion: 5,
+        fase: 4
+      },
+      {
+        id: 9,
+        actividad: "Generación de Estrategias de Mejora Continua",
+        descripcion: "Ejecución obligatoria de gestación de estrategias contextualizadas por subsistema, diseñados por cada plantel educativo.",
+        inicio: "2027-02-02",
+        fin: "2027-02-19",
+        duracion: 14,
+        fase: 5
+      },
+      {
+        id: 10,
+        actividad: "Activación de Estrategias de Mejora Continua",
+        descripcion: "Ejecución obligatoria en el aula de los planes pedagógicos remediales diseñados por cada plantel educativo.",
+        inicio: "2027-02-01",
+        fin: "2027-06-30",
+        duracion: 108,
+        fase: 5,
+        larga: true
+      }
+    ];
+
+    // Fechas de referencia para escala (todo el proyecto)
+    const fechaInicioGlobal = dayjs("2026-09-01");
+    const fechaFinGlobal = dayjs("2027-07-10"); // margen para visualización
+
+    const rangoTotal = fechaFinGlobal.diff(fechaInicioGlobal, 'day');
+
+    // función para calcular porcentaje de posición y ancho
+    function calcBarStyle(inicioStr, finStr) {
+      const inicio = dayjs(inicioStr);
+      const fin = dayjs(finStr);
+      const diffInicio = inicio.diff(fechaInicioGlobal, 'day');
+      const diffFin = fin.diff(fechaInicioGlobal, 'day');
+      const offset = Math.max(0, (diffInicio / rangoTotal) * 100);
+      const ancho = Math.max(1, ((diffFin - diffInicio + 1) / rangoTotal) * 100);
+      return { offset: Math.min(offset, 98), ancho: Math.min(ancho, 96) };
+    }
+
+    // Construir filas
+    const tbody = document.getElementById('gantt-body');
+
+    actividades.forEach((act, index) => {
+      const tr = document.createElement('tr');
+      if (act.hito) {
+        tr.classList.add('hito-row');
+      }
+
+      // # 
+      const tdNum = document.createElement('td');
+      tdNum.textContent = act.id;
+      tdNum.style.fontWeight = '600';
+      tdNum.style.color = '#1d3f62';
+
+      // Actividad
+      const tdAct = document.createElement('td');
+      tdAct.className = 'col-actividad';
+      tdAct.textContent = act.actividad;
+
+      // Descripción (corta)
+      const tdDesc = document.createElement('td');
+      tdDesc.className = 'col-desc';
+      tdDesc.textContent = act.descripcion.length > 70 ? act.descripcion.slice(0, 68) + '…' : act.descripcion;
+
+      // Fechas
+      const tdInicio = document.createElement('td');
+      tdInicio.className = 'col-fecha';
+      tdInicio.textContent = dayjs(act.inicio).format('DD/MM/YYYY');
+      
+      const tdFin = document.createElement('td');
+      tdFin.className = 'col-fecha';
+      tdFin.textContent = dayjs(act.fin).format('DD/MM/YYYY');
+
+      // Duración
+      const tdDur = document.createElement('td');
+      const spanDur = document.createElement('span');
+      spanDur.className = 'col-duracion';
+      spanDur.textContent = act.duracion + (act.larga ? '*' : '');
+      tdDur.appendChild(spanDur);
+
+      // Barra Gantt
+      const tdBar = document.createElement('td');
+      tdBar.style.padding = '0.35rem 0.5rem 0.35rem 0.5rem';
+      const wrapper = document.createElement('div');
+      wrapper.className = 'gantt-bar-wrapper';
+
+      const bar = document.createElement('div');
+      const style = calcBarStyle(act.inicio, act.fin);
+      bar.className = `gantt-bar phase-${act.fase}`;
+      if (act.hito) bar.classList.add('phase-1'); // override con rojo
+      bar.style.left = style.offset + '%';
+      bar.style.width = style.ancho + '%';
+      // texto corto dentro de la barra si es suficientemente ancha
+      if (style.ancho > 8) {
+        bar.textContent = `D${act.duracion}`;
+      } else {
+        bar.textContent = '';
+      }
+      // tooltip nativo
+      bar.title = `${act.actividad} (${dayjs(act.inicio).format('DD/MM')} → ${dayjs(act.fin).format('DD/MM')})`;
+
+      wrapper.appendChild(bar);
+      tdBar.appendChild(wrapper);
+
+      // append
+      tr.appendChild(tdNum);
+      tr.appendChild(tdAct);
+      tr.appendChild(tdDesc);
+      tr.appendChild(tdInicio);
+      tr.appendChild(tdFin);
+      tr.appendChild(tdDur);
+      tr.appendChild(tdBar);
+
+      tbody.appendChild(tr);
+    });
+
+  })();
+</script>
+
+</body>
+</html>
